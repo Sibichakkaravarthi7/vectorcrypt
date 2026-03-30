@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CryptoPredictor — LSTM Price Forecasting</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- Chart.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+
+<body>
+  <div id="app">
+
+    <!-- ══════════════════════════════════════
+       SIDEBAR
+  ═══════════════════════════════════════ -->
+    <aside id="sidebar">
+
+      <div class="sidebar-logo">
+        <div class="logo-icon">🪙</div>
+        <div>
+          <h1>VectorCrypt</h1>
+          <div class="version">LSTM · v2.0</div>
+        </div>
+      </div>
+
+      <!-- Crypto selector -->
+      <div class="sidebar-section">
+        <div class="sidebar-label">Cryptocurrency</div>
+        <div class="select-wrapper">
+          <select id="crypto-select">
+            <option disabled selected>Loading tickers…</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Sliders -->
+      <div class="sidebar-section">
+        <div class="sidebar-label">Model Parameters</div>
+        <div class="slider-group">
+
+          <div class="slider-item">
+            <div class="slider-header">
+              <span>Training Epochs</span>
+              <span class="slider-value" id="epoch-val">10</span>
+            </div>
+            <input type="range" id="epoch-slider" min="1" max="50" value="10" />
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-header">
+              <span>Forecast Horizon (days)</span>
+              <span class="slider-value" id="days-val">30</span>
+            </div>
+            <input type="range" id="days-slider" min="1" max="90" value="30" />
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Run button -->
+      <button id="run-btn">▶ RUN PREDICTION</button>
+
+      <!-- Footer -->
+      <div class="sidebar-footer">
+        <p class="disclaimer">
+          <strong>⚠ Disclaimer:</strong> Predictions are for
+          educational and portfolio-demonstration purposes only.
+          Not financial advice. LSTM models carry inherent uncertainty.
+        </p>
+      </div>
+
+    </aside>
+
+    <!-- ══════════════════════════════════════
+       MAIN AREA
+  ═══════════════════════════════════════ -->
+    <main id="main">
+
+      <!-- Topbar -->
+      <div id="topbar">
+        <span class="topbar-ticker" id="top-ticker">—</span>
+        <span class="topbar-name" id="top-name"></span>
+        <div class="topbar-spacer"></div>
+        <span id="live-clock"></span>
+      </div>
+
+      <!-- Content -->
+      <div id="content">
+
+        <!-- ── Welcome state ─────────────────────────────── -->
+        <div id="welcome-state" style="display:flex">
+          <div class="welcome-icon">₿</div>
+          <h2 class="welcome-title">Ready to Forecast</h2>
+          <p class="welcome-sub">
+            Select a cryptocurrency, tune the parameters in the sidebar,
+            and click <strong>Run Prediction</strong> to generate an
+            LSTM-powered price forecast.
+          </p>
+        </div>
+
+        <!-- ── Loading state ──────────────────────────────── -->
+        <div id="loading-state"
+          style="display:none; flex-direction:column; align-items:center; justify-content:center; gap:20px; flex:1">
+          <div class="spinner-ring"></div>
+          <div class="loading-text">COMPUTING PREDICTION</div>
+          <div id="loading-step">Initialising…</div>
+        </div>
+
+        <!-- ── Error state ────────────────────────────────── -->
+        <div id="error-state"
+          style="display:none; flex-direction:column; align-items:center; justify-content:center; flex:1; gap:14px; text-align:center; padding:40px">
+          <div class="error-icon">⚠</div>
+          <p id="error-msg" class="error-msg">An unexpected error occurred.</p>
+          <p style="font-size:0.7rem;color:var(--text-muted)">
+            Check your network connection and that the ticker is valid on Yahoo Finance.
+          </p>
+        </div>
+
+        <!-- ── Results state ──────────────────────────────── -->
+        <div id="results-state" style="display:none; flex-direction:column; gap:24px">
+
+          <!-- KPI row -->
+          <div id="kpi-row">
+            <div class="kpi-card kpi-last">
+              <div class="kpi-label">Last Close Price</div>
+              <div class="kpi-value" id="kpi-last">—</div>
+            </div>
+            <div class="kpi-card kpi-high">
+              <div class="kpi-label">All-Time High</div>
+              <div class="kpi-value" id="kpi-high">—</div>
+            </div>
+            <div class="kpi-card kpi-low">
+              <div class="kpi-label">All-Time Low</div>
+              <div class="kpi-value" id="kpi-low">—</div>
+            </div>
+          </div>
+
+          <!-- Historical + model fit chart -->
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-dot"></div>
+              <span class="chart-title">HISTORICAL PRICES &amp; MODEL FIT</span>
+              <span class="chart-subtitle">Full history · test-set validation overlay</span>
+            </div>
+            <div class="chart-body" style="height:280px">
+              <canvas id="chart-hist"></canvas>
+            </div>
+          </div>
+
+          <!-- Forecast chart -->
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-dot" style="background:var(--red);box-shadow:0 0 8px var(--red)"></div>
+              <span class="chart-title">PRICE FORECAST</span>
+              <span class="chart-subtitle">LSTM projection · future horizon</span>
+            </div>
+            <div class="chart-body" style="height:260px">
+              <canvas id="chart-forecast"></canvas>
+            </div>
+          </div>
+
+          <!-- Forecast table -->
+          <div class="table-card">
+            <div class="table-header">
+              <span class="table-title">PREDICTED DAILY PRICES</span>
+              <button id="download-btn">⬇ Export CSV</button>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Date</th>
+                    <th>Predicted Price</th>
+                    <th>Change (USD)</th>
+                    <th>Change (%)</th>
+                  </tr>
+                </thead>
+                <tbody id="forecast-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+        <!-- /results-state -->
+
+      </div>
+      <!-- /content -->
+    </main>
+
+  </div>
+</body>
+
+</html>

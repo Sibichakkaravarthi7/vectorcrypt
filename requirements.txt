@@ -1,0 +1,17 @@
+# CryptoPredictor — Flask backend requirements
+# Python 3.10+
+
+flask==3.0.3
+flask-cors==4.0.1
+
+pandas==2.2.3
+numpy==1.26.4
+yfinance>=0.2.0
+scikit-learn==1.5.2
+
+# TensorFlow / Keras — choose one line:
+tensorflow-cpu==2.14.0    # CPU-only (lighter, fine for local dev)
+# tensorflow==2.14.0      # GPU-capable (use if CUDA is available)
+keras==2.14.0
+
+requests==2.31.0
